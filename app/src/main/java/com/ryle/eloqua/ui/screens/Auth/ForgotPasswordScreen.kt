@@ -1,6 +1,7 @@
+
 package com.ryle.eloqua.ui.screens.Auth
 
-
+import android.util.Patterns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,12 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ryle.eloqua.ui.theme.ELOQUATheme
 
 private val ForestGreen = Color(0xFF193B32)
-private val WarmIvory = Color(0xFFF8F7F2)
 private val TextMuted = Color(0xFF718078)
 
 @Composable
@@ -52,10 +55,12 @@ fun ForgotPasswordScreen(
     val email = remember { mutableStateOf("") }
     val validationError = remember { mutableStateOf("") }
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(WarmIvory)
+            .background(colors.background)
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -67,7 +72,7 @@ fun ForgotPasswordScreen(
             Icon(
                 imageVector = Icons.Default.ArrowBack,
                 contentDescription = "Back to login",
-                tint = ForestGreen
+                tint = colors.primary
             )
         }
 
@@ -77,7 +82,7 @@ fun ForgotPasswordScreen(
             text = "ELOQUA",
             fontSize = 34.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = ForestGreen
+            color = colors.primary
         )
 
         Spacer(modifier = Modifier.height(36.dp))
@@ -86,12 +91,12 @@ fun ForgotPasswordScreen(
             text = "Forgot password?",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = ForestGreen
+            color = colors.onBackground
         )
 
         Text(
-            text = "Don't worry. Enter your email address and we'll send you instructions to reset your password.",
-            color = TextMuted,
+            text = "Enter your email address and we'll send you instructions to reset your password.",
+            color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 12.dp, bottom = 28.dp)
         )
@@ -104,18 +109,49 @@ fun ForgotPasswordScreen(
             },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            enabled = !isLoading,
             label = { Text("Email address") },
+            placeholder = { Text("example@email.com") },
             leadingIcon = {
-                Icon(Icons.Default.Email, contentDescription = null)
+                Icon(
+                    imageVector = Icons.Default.Email,
+                    contentDescription = null
+                )
+            },
+            trailingIcon = {
+                if (email.value.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            email.value = ""
+                            validationError.value = ""
+                        },
+                        enabled = !isLoading
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = "Clear email"
+                        )
+                    }
+                }
             },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
             ),
+            visualTransformation = VisualTransformation.None,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = colors.onSurface
+            ),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = ForestGreen,
-                focusedLabelColor = ForestGreen,
-                cursorColor = ForestGreen
+                focusedTextColor = colors.onSurface,
+                unfocusedTextColor = colors.onSurface,
+                disabledTextColor = colors.onSurfaceVariant,
+                focusedBorderColor = colors.primary,
+                unfocusedBorderColor = colors.outline,
+                focusedLabelColor = colors.primary,
+                cursorColor = colors.primary,
+                focusedLeadingIconColor = colors.primary,
+                unfocusedLeadingIconColor = colors.onSurfaceVariant
             )
         )
 
@@ -137,7 +173,7 @@ fun ForgotPasswordScreen(
         if (successMessage.isNotBlank()) {
             Text(
                 text = successMessage,
-                color = ForestGreen,
+                color = Color(0xFF26834A),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
@@ -150,17 +186,22 @@ fun ForgotPasswordScreen(
 
         Button(
             onClick = {
-                when {
-                    email.value.isBlank() ->
-                        validationError.value = "Please enter your email address."
+                val enteredEmail = email.value.trim()
 
-                    !android.util.Patterns.EMAIL_ADDRESS
-                        .matcher(email.value.trim()).matches() ->
-                        validationError.value = "Please enter a valid email address."
+                when {
+                    enteredEmail.isBlank() -> {
+                        validationError.value =
+                            "Please enter your email address."
+                    }
+
+                    !Patterns.EMAIL_ADDRESS.matcher(enteredEmail).matches() -> {
+                        validationError.value =
+                            "Please enter a valid email address."
+                    }
 
                     else -> {
                         validationError.value = ""
-                        onSendResetLink(email.value.trim())
+                        onSendResetLink(enteredEmail)
                     }
                 }
             },
@@ -170,12 +211,13 @@ fun ForgotPasswordScreen(
                 .height(56.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = ForestGreen
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary
             )
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = colors.onPrimary,
                     strokeWidth = 2.dp
                 )
             } else {
@@ -191,9 +233,12 @@ fun ForgotPasswordScreen(
 
         Text(
             text = "Back to Sign In",
-            color = ForestGreen,
+            color = colors.primary,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onBackToLogin)
+            modifier = Modifier.clickable(
+                enabled = !isLoading,
+                onClick = onBackToLogin
+            )
         )
     }
 }
