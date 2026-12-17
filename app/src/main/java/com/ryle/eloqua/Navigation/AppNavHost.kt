@@ -1,6 +1,7 @@
 
 package com.ryle.eloqua.Navigation
 
+import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -35,12 +36,16 @@ import com.ryle.eloqua.ui.screens.mainscreens.SettingsScreen
 import com.ryle.eloqua.ui.screens.mainscreens.SplashScreen
 import com.ryle.eloqua.ui.screens.speech.TextToSpeechManager
 import com.ryle.eloqua.ui.screens.speech.VoiceTextScreen
+import com.ryle.eloqua.ui.theme.ELOQUAAppearance
 
 private const val PREFERENCES_FILE = "eloqua_user_preferences"
+private const val ONBOARDING_COMPLETED_KEY = "onboarding_completed"
 
 @Composable
 fun AppNavHost(
-    navController: NavHostController
+    navController: NavHostController,
+    appearance: String = ELOQUAAppearance.FOREST_GREEN,
+    onAppearanceSelected: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -109,7 +114,7 @@ fun AppNavHost(
 
             val preferencesStore = context.getSharedPreferences(
                 PREFERENCES_FILE,
-                android.content.Context.MODE_PRIVATE
+                Context.MODE_PRIVATE
             )
 
             userPreferences = UserPreferences(
@@ -139,6 +144,20 @@ fun AppNavHost(
                 18f
             )
 
+            // Restore this user's saved appearance.
+            val savedAppearance = preferencesStore.getString(
+                "${currentUserId}_appearance",
+                ELOQUAAppearance.FOREST_GREEN
+            ) ?: ELOQUAAppearance.FOREST_GREEN
+
+            onAppearanceSelected(
+                when (savedAppearance) {
+                    ELOQUAAppearance.LIGHT -> ELOQUAAppearance.LIGHT
+                    ELOQUAAppearance.DARK -> ELOQUAAppearance.DARK
+                    else -> ELOQUAAppearance.FOREST_GREEN
+                }
+            )
+
             favoritesRepository.loadFavorites(
                 onSuccess = { items ->
                     if (
@@ -157,6 +176,8 @@ fun AppNavHost(
         } else {
             userPreferences = UserPreferences()
             selectedTextSize = 18f
+
+            onAppearanceSelected(ELOQUAAppearance.FOREST_GREEN)
         }
     }
 
@@ -171,7 +192,7 @@ fun AppNavHost(
 
             context.getSharedPreferences(
                 PREFERENCES_FILE,
-                android.content.Context.MODE_PRIVATE
+                Context.MODE_PRIVATE
             ).edit()
                 .putString(
                     "${currentUserId}_language",
@@ -229,7 +250,7 @@ fun AppNavHost(
         Routes.AUTH
     )
 
-    // Navigate after successful authentication.
+    // Navigate to Home after successful authentication.
     LaunchedEffect(isAuthenticated, currentRoute) {
         if (
             isAuthenticated &&
@@ -307,7 +328,29 @@ fun AppNavHost(
             composable(Routes.SPLASH) {
                 SplashScreen(
                     onFinished = {
-                        navController.navigate(Routes.ONBOARDING) {
+
+                        val preferences =
+                            context.getSharedPreferences(
+                                PREFERENCES_FILE,
+                                Context.MODE_PRIVATE
+                            )
+
+                        val isUserSignedIn =
+                            FirebaseAuth.getInstance().currentUser != null
+
+                        val hasCompletedOnboarding =
+                            preferences.getBoolean(
+                                ONBOARDING_COMPLETED_KEY,
+                                false
+                            )
+
+                        val destination = when {
+                            isUserSignedIn -> Routes.HOME
+                            hasCompletedOnboarding -> Routes.AUTH
+                            else -> Routes.ONBOARDING
+                        }
+
+                        navController.navigate(destination) {
                             popUpTo(Routes.SPLASH) {
                                 inclusive = true
                             }
@@ -322,11 +365,24 @@ fun AppNavHost(
                 OnboardingScreen(
                     onGetStarted = {
 
-                        val destination = if (isAuthenticated) {
-                            Routes.HOME
-                        } else {
-                            Routes.AUTH
-                        }
+                        context.getSharedPreferences(
+                            PREFERENCES_FILE,
+                            Context.MODE_PRIVATE
+                        ).edit()
+                            .putBoolean(
+                                ONBOARDING_COMPLETED_KEY,
+                                true
+                            )
+                            .apply()
+
+                        val destination =
+                            if (
+                                FirebaseAuth.getInstance().currentUser != null
+                            ) {
+                                Routes.HOME
+                            } else {
+                                Routes.AUTH
+                            }
 
                         navController.navigate(destination) {
                             popUpTo(Routes.ONBOARDING) {
@@ -339,24 +395,25 @@ fun AppNavHost(
             }
 
             // LOGIN
-            authRouteNames.forEach { authRoute ->
-                composable(authRoute) {
-                    LoginScreen(
-                        isLoading = isLoading,
-                        errorMessage = errorMessage,
-                        onLogin = { email, password ->
-                            authViewModel.login(email, password)
-                        },
-                        onForgotPassword = {
-                            authViewModel.clearMessages()
-                            navController.navigate(Routes.FORGOT_PASSWORD)
-                        },
-                        onRegister = {
-                            authViewModel.clearMessages()
-                            navController.navigate(Routes.REGISTER)
-                        }
-                    )
-                }
+            composable(Routes.AUTH) {
+                LoginScreen(
+                    isLoading = isLoading,
+                    errorMessage = errorMessage,
+
+                    onLogin = { email, password ->
+                        authViewModel.login(email, password)
+                    },
+
+                    onForgotPassword = {
+                        authViewModel.clearMessages()
+                        navController.navigate(Routes.FORGOT_PASSWORD)
+                    },
+
+                    onRegister = {
+                        authViewModel.clearMessages()
+                        navController.navigate(Routes.REGISTER)
+                    }
+                )
             }
 
             // REGISTER
@@ -364,6 +421,7 @@ fun AppNavHost(
                 RegisterScreen(
                     isLoading = isLoading,
                     errorMessage = errorMessage,
+
                     onRegister = { name, email, password ->
                         authViewModel.register(
                             name,
@@ -371,6 +429,7 @@ fun AppNavHost(
                             password
                         )
                     },
+
                     onLogin = {
                         authViewModel.clearMessages()
                         navController.popBackStack()
@@ -384,9 +443,11 @@ fun AppNavHost(
                     isLoading = isLoading,
                     successMessage = successMessage,
                     errorMessage = errorMessage,
+
                     onSendResetLink = { email ->
                         authViewModel.sendPasswordReset(email)
                     },
+
                     onBackToLogin = {
                         authViewModel.clearMessages()
                         navController.popBackStack()
@@ -400,18 +461,23 @@ fun AppNavHost(
                     onOpenCommunication = {
                         navController.navigate(Routes.COMMUNICATION)
                     },
+
                     onOpenSpeech = {
                         navController.navigate(Routes.SPEECH)
                     },
+
                     onOpenFavorites = {
                         navController.navigate(Routes.FAVORITES)
                     },
+
                     onOpenSettings = {
                         navController.navigate(Routes.SETTINGS)
                     },
+
                     onSpeak = { message ->
                         textToSpeechManager.speak(message)
                     },
+
                     selectedLanguage = userPreferences.selectedLanguage,
                     onAddFavorite = saveFavorite
                 )
@@ -423,6 +489,7 @@ fun AppNavHost(
                     onSpeak = { text ->
                         textToSpeechManager.speak(text)
                     },
+
                     selectedLanguage = userPreferences.selectedLanguage,
                     onAddFavorite = saveFavorite
                 )
@@ -435,6 +502,7 @@ fun AppNavHost(
                     isTtsReady = textToSpeechManager.ready,
                     speechRate = userPreferences.speechRate,
                     selectedLanguage = userPreferences.selectedLanguage,
+
                     onSpeechRateChange = { rate ->
 
                         textToSpeechManager.setSpeechRate(rate)
@@ -451,9 +519,11 @@ fun AppNavHost(
                 FavoritesScreen(
                     favoriteItems = favoriteItems.toList(),
                     selectedLanguage = userPreferences.selectedLanguage,
+
                     onSpeak = { message ->
                         textToSpeechManager.speak(message)
                     },
+
                     onRemoveFavorite = { item ->
 
                         favoritesRepository.removeFavorite(
@@ -475,6 +545,36 @@ fun AppNavHost(
                     availableVoices = availableVoices,
                     availableVoiceObjects = availableVoiceObjects,
                     selectedTextSize = selectedTextSize,
+
+                    selectedAppearance = appearance,
+
+                    onAppearanceSelected = { newAppearance ->
+
+                        val validAppearance = when (newAppearance) {
+                            ELOQUAAppearance.LIGHT ->
+                                ELOQUAAppearance.LIGHT
+
+                            ELOQUAAppearance.DARK ->
+                                ELOQUAAppearance.DARK
+
+                            else ->
+                                ELOQUAAppearance.FOREST_GREEN
+                        }
+
+                        if (isAuthenticated && currentUserId != null) {
+                            context.getSharedPreferences(
+                                PREFERENCES_FILE,
+                                Context.MODE_PRIVATE
+                            ).edit()
+                                .putString(
+                                    "${currentUserId}_appearance",
+                                    validAppearance
+                                )
+                                .apply()
+                        }
+
+                        onAppearanceSelected(validAppearance)
+                    },
 
                     onLanguageSelected = { language ->
 
@@ -526,6 +626,12 @@ fun AppNavHost(
 
                         userPreferences = UserPreferences()
                         selectedTextSize = 18f
+
+                        // Reset the active appearance.
+                        // The saved account preference remains stored.
+                        onAppearanceSelected(
+                            ELOQUAAppearance.FOREST_GREEN
+                        )
 
                         navController.navigate(Routes.AUTH) {
                             popUpTo(navController.graph.id) {

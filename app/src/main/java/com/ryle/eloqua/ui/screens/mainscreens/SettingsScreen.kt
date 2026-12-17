@@ -20,8 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import com.ryle.eloqua.Models.UserPreferences
+import com.ryle.eloqua.ui.theme.ELOQUAAppearance
 import com.ryle.eloqua.ui.theme.ELOQUATheme
 
 private val SettingsGreen = Color(0xFF193B32)
@@ -77,11 +81,17 @@ fun SettingsScreen(
     onPreferencesChanged: (UserPreferences) -> Unit = {},
     onLanguageSelected: (String) -> Unit = {},
     onVoicePreview: (String) -> Unit = {},
+    onAppearanceSelected: (String) -> Unit = {},
+    selectedAppearance: String = ELOQUAAppearance.FOREST_GREEN,
     onLogout: () -> Unit = {}
 ) {
-    var showLogoutDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember {
+        mutableStateOf(false)
+    }
 
     val largeTextEnabled = selectedTextSize >= 22f
+
+    val colors = MaterialTheme.colorScheme
 
     val englishVoices = remember(availableVoiceObjects) {
         availableVoiceObjects.filter {
@@ -92,7 +102,7 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SettingsIvory)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -106,15 +116,75 @@ fun SettingsScreen(
             Text(
                 text = "Settings",
                 style = MaterialTheme.typography.headlineMedium,
-                color = SettingsGreen,
+                color = colors.onBackground,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 text = "Personalise your communication experience",
                 style = MaterialTheme.typography.bodyMedium,
-                color = SettingsMuted,
+                color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
+        // APPEARANCE SETTINGS
+
+        SettingsCard(
+            title = "Appearance",
+            subtitle = "Choose your preferred screen colours",
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        ) {
+            AppearanceOption(
+                title = "Light mode",
+                subtitle = "Clean white backgrounds",
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.LightMode,
+                        contentDescription = null
+                    )
+                },
+                selected = selectedAppearance == ELOQUAAppearance.LIGHT,
+                onClick = {
+                    onAppearanceSelected(ELOQUAAppearance.LIGHT)
+                }
+            )
+
+            AppearanceOption(
+                title = "Dark mode",
+                subtitle = "Dark backgrounds for comfortable viewing",
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.DarkMode,
+                        contentDescription = null
+                    )
+                },
+                selected = selectedAppearance == ELOQUAAppearance.DARK,
+                onClick = {
+                    onAppearanceSelected(ELOQUAAppearance.DARK)
+                }
+            )
+
+            AppearanceOption(
+                title = "Forest Green",
+                subtitle = "ELOQUA's signature green, gold and cream",
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null
+                    )
+                },
+                selected = selectedAppearance == ELOQUAAppearance.FOREST_GREEN,
+                onClick = {
+                    onAppearanceSelected(ELOQUAAppearance.FOREST_GREEN)
+                }
             )
         }
 
@@ -127,7 +197,7 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.RecordVoiceOver,
                     contentDescription = null,
-                    tint = SettingsGold,
+                    tint = colors.primary,
                     modifier = Modifier.size(25.dp)
                 )
             }
@@ -135,7 +205,7 @@ fun SettingsScreen(
             Text(
                 text = "Voice preference",
                 fontWeight = FontWeight.SemiBold,
-                color = SettingsGreen
+                color = colors.onSurface
             )
 
             Row(
@@ -169,7 +239,7 @@ fun SettingsScreen(
 
             Text(
                 text = "This is your preferred voice style. Your device may not provide gender information for every voice.",
-                color = SettingsMuted,
+                color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
 
@@ -178,17 +248,17 @@ fun SettingsScreen(
             Text(
                 text = "Available English voices",
                 fontWeight = FontWeight.SemiBold,
-                color = SettingsGreen
+                color = colors.onSurface
             )
 
             if (englishVoices.isEmpty()) {
                 Surface(
-                    color = SettingsSoftGreen,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = "No English voices are currently available. Check your device's text-to-speech settings.",
-                        color = SettingsMuted,
+                        color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -203,7 +273,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .background(
                                 color = if (selected) {
-                                    SettingsSoftGreen
+                                    colors.surfaceVariant
                                 } else {
                                     Color.Transparent
                                 },
@@ -217,7 +287,10 @@ fun SettingsScreen(
                                     )
                                 )
                             }
-                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                            .padding(
+                                horizontal = 6.dp,
+                                vertical = 5.dp
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -231,14 +304,14 @@ fun SettingsScreen(
                                 )
                             },
                             colors = RadioButtonDefaults.colors(
-                                selectedColor = SettingsGreen
+                                selectedColor = colors.primary
                             )
                         )
 
                         Text(
                             text = voice.name,
                             modifier = Modifier.weight(1f),
-                            color = SettingsGreen,
+                            color = colors.onSurface,
                             style = MaterialTheme.typography.bodySmall
                         )
 
@@ -250,7 +323,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.VolumeUp,
                                 contentDescription = "Preview voice",
-                                tint = SettingsGold
+                                tint = colors.primary
                             )
                         }
                     }
@@ -265,12 +338,12 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.Speed,
                     contentDescription = null,
-                    tint = SettingsGold
+                    tint = colors.primary
                 )
 
                 Text(
                     text = "Speech speed",
-                    color = SettingsGreen,
+                    color = colors.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 8.dp)
                 )
@@ -279,7 +352,7 @@ fun SettingsScreen(
 
                 Text(
                     text = "${"%.1f".format(preferences.speechRate)}x",
-                    color = SettingsGreen,
+                    color = colors.onSurface,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -288,16 +361,14 @@ fun SettingsScreen(
                 value = preferences.speechRate.coerceIn(0.5f, 2f),
                 onValueChange = { rate ->
                     onSpeechRateChanged(rate)
-
                     onPreferencesChanged(
                         preferences.copy(speechRate = rate)
                     )
                 },
                 valueRange = 0.5f..2f,
                 colors = SliderDefaults.colors(
-                    thumbColor = SettingsGreen,
-                    activeTrackColor = SettingsGreen,
-                    inactiveTrackColor = SettingsGreen.copy(alpha = 0.15f)
+                    thumbColor = colors.primary,
+                    activeTrackColor = colors.primary
                 )
             )
 
@@ -307,13 +378,13 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "Slower",
-                    color = SettingsMuted,
+                    color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
 
                 Text(
                     text = "Faster",
-                    color = SettingsMuted,
+                    color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -328,7 +399,7 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.AccessibilityNew,
                     contentDescription = null,
-                    tint = SettingsGold,
+                    tint = colors.primary,
                     modifier = Modifier.size(25.dp)
                 )
             }
@@ -342,13 +413,13 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Large text",
-                        color = SettingsGreen,
+                        color = colors.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
 
                     Text(
                         text = "Increase text size for better readability",
-                        color = SettingsMuted,
+                        color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -362,23 +433,21 @@ fun SettingsScreen(
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = SettingsGreen,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = SettingsMuted.copy(alpha = 0.4f)
+                        checkedTrackColor = colors.primary
                     )
                 )
             }
 
             Text(
                 text = "Text size",
-                color = SettingsGreen,
+                color = colors.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
 
             Text(
                 text = "Preview text: I can communicate with ELOQUA.",
                 fontSize = selectedTextSize.coerceIn(14f, 30f).sp,
-                color = SettingsGreen
+                color = colors.onSurface
             )
 
             Slider(
@@ -386,9 +455,8 @@ fun SettingsScreen(
                 onValueChange = onTextSizeChanged,
                 valueRange = 14f..30f,
                 colors = SliderDefaults.colors(
-                    thumbColor = SettingsGreen,
-                    activeTrackColor = SettingsGreen,
-                    inactiveTrackColor = SettingsGreen.copy(alpha = 0.15f)
+                    thumbColor = colors.primary,
+                    activeTrackColor = colors.primary
                 )
             )
         }
@@ -402,24 +470,24 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
-                    tint = SettingsGold,
+                    tint = colors.primary,
                     modifier = Modifier.size(25.dp)
                 )
             }
         ) {
             Text(
                 text = "ELOQUA helps people communicate through speech, text and picture-based expressions.",
-                color = SettingsMuted,
+                color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
 
             Surface(
-                color = SettingsSoftGreen,
+                color = colors.surfaceVariant,
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(
                     text = "Version 1.0.0",
-                    color = SettingsGreen,
+                    color = colors.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(
                         horizontal = 12.dp,
@@ -438,7 +506,7 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.Logout,
                     contentDescription = null,
-                    tint = SettingsGold,
+                    tint = colors.primary,
                     modifier = Modifier.size(25.dp)
                 )
             }
@@ -449,7 +517,8 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = SettingsGreen
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
                 ),
                 shape = RoundedCornerShape(14.dp)
             ) {
@@ -480,13 +549,14 @@ fun SettingsScreen(
             title = {
                 Text(
                     text = "Log out of ELOQUA?",
-                    color = SettingsGreen,
+                    color = colors.onSurface,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "Are you sure you want to log out of your account?"
+                    text = "Are you sure you want to log out of your account?",
+                    color = colors.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -498,7 +568,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Log out",
-                        color = SettingsGreen,
+                        color = colors.primary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -511,12 +581,77 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Cancel",
-                        color = SettingsMuted
+                        color = colors.onSurfaceVariant
                     )
                 }
             },
-            containerColor = SettingsIvory,
+            containerColor = colors.surface,
             shape = RoundedCornerShape(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun AppearanceOption(
+    title: String,
+    subtitle: String,
+    icon: @Composable () -> Unit,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = if (selected) {
+                    colors.surfaceVariant
+                } else {
+                    Color.Transparent
+                },
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = colors.surfaceVariant,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(42.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center
+            ) {
+                icon()
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp)
+        ) {
+            Text(
+                text = title,
+                color = colors.onSurface,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = subtitle,
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = colors.primary
+            )
         )
     }
 }
@@ -528,16 +663,18 @@ private fun GenderOption(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (selected) {
-                SettingsSoftGreen
+                colors.surfaceVariant
             } else {
                 Color.Transparent
             },
-            contentColor = SettingsGreen
+            contentColor = colors.onSurface
         ),
         shape = RoundedCornerShape(12.dp)
     ) {
@@ -559,11 +696,13 @@ private fun SettingsCard(
     icon: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = colors.surface
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 1.dp
@@ -576,7 +715,7 @@ private fun SettingsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = SettingsSoftGreen,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.size(44.dp)
                 ) {
@@ -592,14 +731,14 @@ private fun SettingsCard(
                 ) {
                     Text(
                         text = title,
-                        color = SettingsGreen,
+                        color = colors.onSurface,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium
                     )
 
                     Text(
                         text = subtitle,
-                        color = SettingsMuted,
+                        color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
